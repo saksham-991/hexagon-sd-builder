@@ -59,7 +59,29 @@ jobs:
               if (getenv("HEXDBG_MM")) { fprintf(stderr, "HEXDBG GUARD small-M mul_mat ne1=%lld name=%s\\n", (long long) op->ne[1], op->name); fflush(stderr); }
               return false;
           }"""
-          p.write_text(s.replace(anchor, dbg))
+          s = s.replace(anchor, dbg)
+          a2 = "    const ggml_tensor * dst  = tmp.dst();\n\n    if (tmp.opcode == HTP_OP_MUL_MAT || tmp.opcode == HTP_OP_MUL_MAT_ID) {"
+          assert s.count(a2) == 1, s.count(a2)
+          dbg2 = """    const ggml_tensor * dst  = tmp.dst();
+          if (getenv("HEXDBG_MM")) {
+              static int dbg2_n = 0;
+              auto _ne2 = [](const ggml_tensor * t, int i) -> long long { return t ? (long long) t->ne[i] : -1LL; };
+              auto _ty2 = [](const ggml_tensor * t) -> const char * { return t ? ggml_type_name(t->type) : "null"; };
+              fprintf(stderr, "HEXDBG_NODE %d opcode=%d node=%s dst %s [%lld,%lld,%lld,%lld] s0 %s [%lld,%lld,%lld,%lld] s1 %s [%lld,%lld,%lld,%lld]\\n",
+                  dbg2_n++, (int) tmp.opcode, tmp.node ? tmp.node->name : "?",
+                  _ty2(dst), _ne2(dst,0), _ne2(dst,1), _ne2(dst,2), _ne2(dst,3),
+                  _ty2(src0), _ne2(src0,0), _ne2(src0,1), _ne2(src0,2), _ne2(src0,3),
+                  _ty2(src1), _ne2(src1,0), _ne2(src1,1), _ne2(src1,2), _ne2(src1,3));
+              fflush(stderr);
+          }
+
+      if (tmp.opcode == HTP_OP_MUL_MAT || tmp.opcode == HTP_OP_MUL_MAT_ID) {"""
+          s = s.replace(a2, dbg2)
+          a3 = "    ggml_tensor scratch[HTP_OP_MAX_INPUTS + HTP_OP_MAX_OUTPUTS];"
+          assert s.count(a3) == 1, s.count(a3)
+          dbg3 = '    if (getenv("HEXDBG_MM")) { fprintf(stderr, "HEXDBG_SOLVE node=%s opcode=%d\\n", node.node ? node.node->name : "?", (int) node.opcode); fflush(stderr); }\n' + a3
+          s = s.replace(a3, dbg3)
+          p.write_text(s)
           print("patched OK")
           PYEOF
 
