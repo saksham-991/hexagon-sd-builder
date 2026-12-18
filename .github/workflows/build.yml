@@ -32,73 +32,68 @@ jobs:
           submodules: false
           fetch-depth: 1
 
-      - name: Instrument MUL_MAT kparams solve (HEXDBG_MM debug)
+      - name: Patch ggml-hexagon (debug guards + tracing)
         run: |
-          python3 - <<'PYEOF'
-          import pathlib
-          p = pathlib.Path("llama.cpp/ggml/src/ggml-hexagon/htp-kparams.cpp")
-          s = p.read_text()
-          anchor = "    const htp_op_code opcode = htp_op_remap(op);"
-          assert s.count(anchor) == 1, s.count(anchor)
-          dbg = anchor + """
-          if (getenv("HEXDBG_MM") && (op->op == GGML_OP_MUL_MAT || op->op == GGML_OP_MUL_MAT_ID)) {
-              static int dbg_n = 0;
-              auto _ne = [](const ggml_tensor * t, int i) -> long long { return t ? (long long) t->ne[i] : -1LL; };
-              auto _nb = [](const ggml_tensor * t, int i) -> size_t { return t ? t->nb[i] : (size_t) 0; };
-              auto _ty = [](const ggml_tensor * t) -> const char * { return t ? ggml_type_name(t->type) : "null"; };
-              fprintf(stderr, "HEXDBG %d %s name='%s' dst %s [%lld,%lld,%lld,%lld] s0 %s [%lld,%lld,%lld,%lld] nb %zu,%zu,%zu,%zu s1 %s [%lld,%lld,%lld,%lld] nb %zu,%zu,%zu,%zu s1view %s s2 %s [%lld,%lld,%lld,%lld]\\n",
-                  dbg_n++, ggml_op_desc(op), op->name,
-                  _ty(op), _ne(op,0), _ne(op,1), _ne(op,2), _ne(op,3),
-                  _ty(op->src[0]), _ne(op->src[0],0), _ne(op->src[0],1), _ne(op->src[0],2), _ne(op->src[0],3), _nb(op->src[0],0), _nb(op->src[0],1), _nb(op->src[0],2), _nb(op->src[0],3),
-                  _ty(op->src[1]), _ne(op->src[1],0), _ne(op->src[1],1), _ne(op->src[1],2), _ne(op->src[1],3), _nb(op->src[1],0), _nb(op->src[1],1), _nb(op->src[1],2), _nb(op->src[1],3),
-                  (op->src[1] && op->src[1]->view_src) ? "yes" : "no",
-                  _ty(op->src[2]), _ne(op->src[2],0), _ne(op->src[2],1), _ne(op->src[2],2), _ne(op->src[2],3));
-              fflush(stderr);
-          }
-          if ((op->op == GGML_OP_MUL_MAT || op->op == GGML_OP_MUL_MAT_ID) && op->ne[1] < 16) {
-              if (getenv("HEXDBG_MM")) { fprintf(stderr, "HEXDBG GUARD small-M mul_mat ne1=%lld name=%s\\n", (long long) op->ne[1], op->name); fflush(stderr); }
-              return false;
-          }"""
-          s = s.replace(anchor, dbg)
-          a2 = "    const ggml_tensor * dst  = tmp.dst();\n\n    if (tmp.opcode == HTP_OP_MUL_MAT || tmp.opcode == HTP_OP_MUL_MAT_ID) {"
-          assert s.count(a2) == 1, s.count(a2)
-          dbg2 = """    const ggml_tensor * dst  = tmp.dst();
-          if (getenv("HEXDBG_MM")) {
-              static int dbg2_n = 0;
-              auto _ne2 = [](const ggml_tensor * t, int i) -> long long { return t ? (long long) t->ne[i] : -1LL; };
-              auto _ty2 = [](const ggml_tensor * t) -> const char * { return t ? ggml_type_name(t->type) : "null"; };
-              fprintf(stderr, "HEXDBG_NODE %d opcode=%d node=%s dst %s [%lld,%lld,%lld,%lld] s0 %s [%lld,%lld,%lld,%lld] s1 %s [%lld,%lld,%lld,%lld]\\n",
-                  dbg2_n++, (int) tmp.opcode, tmp.node ? tmp.node->name : "?",
-                  _ty2(dst), _ne2(dst,0), _ne2(dst,1), _ne2(dst,2), _ne2(dst,3),
-                  _ty2(src0), _ne2(src0,0), _ne2(src0,1), _ne2(src0,2), _ne2(src0,3),
-                  _ty2(src1), _ne2(src1,0), _ne2(src1,1), _ne2(src1,2), _ne2(src1,3));
-              fflush(stderr);
-          }
-
-              if (tmp.opcode == HTP_OP_MUL_MAT || tmp.opcode == HTP_OP_MUL_MAT_ID) {"""
-          s = s.replace(a2, dbg2)
-          a3 = "    ggml_tensor scratch[HTP_OP_MAX_INPUTS + HTP_OP_MAX_OUTPUTS];"
-          assert s.count(a3) == 1, s.count(a3)
-          dbg3 = '    if (getenv("HEXDBG_MM")) { fprintf(stderr, "HEXDBG_SOLVE node=%s opcode=%d\\n", node.node ? node.node->name : "?", (int) node.opcode); fflush(stderr); }\n' + a3
-          a4 = "    if (htp_op_is_unary(opcode) || htp_op_is_glu(opcode) || opcode == HTP_OP_UPSCALE) {\n        htp_opnode tmp(opcode, op);"
-          assert s.count(a4) == 1, s.count(a4)
-          dbg4 = """    if (getenv("HEXDBG_MM") && (htp_op_is_unary(opcode) || htp_op_is_glu(opcode) || opcode == HTP_OP_UPSCALE)) {
-              static int dbg4_n = 0;
-              auto _ne4 = [](const ggml_tensor * t, int i) -> long long { return t ? (long long) t->ne[i] : -1LL; };
-              auto _ty4 = [](const ggml_tensor * t) -> const char * { return t ? ggml_type_name(t->type) : "null"; };
-              fprintf(stderr, "HEXDBG_UNARY %d opcode=%d name='%s' dst %s [%lld,%lld,%lld,%lld] s0 %s [%lld,%lld,%lld,%lld] view=%d\\n",
-                  dbg4_n++, (int) opcode, op->name,
-                  _ty4(op), _ne4(op,0), _ne4(op,1), _ne4(op,2), _ne4(op,3),
-                  _ty4(op->src[0]), _ne4(op->src[0],0), _ne4(op->src[0],1), _ne4(op->src[0],2), _ne4(op->src[0],3),
-                  op->src[0] && op->src[0]->view_src ? 1 : 0);
-              fflush(stderr);
-          }
-          """ + a4
-          s = s.replace(a4, dbg4)
-          s = s.replace(a3, dbg3)
-          p.write_text(s)
-          print("patched OK")
-          PYEOF
+          set -eu
+          echo 'aW1wb3J0IHBhdGhsaWIKCnAgPSBwYXRobGliLlBhdGgoImxsYW1hLmNwcC9nZ21sL3NyYy9nZ21sLWhleGFnb24vaHRwLWtwYXJhbXMuY3Bw' >> patch.b64
+          echo 'IikKcyA9IHAucmVhZF90ZXh0KCkKCmFuY2hvciA9ICIgICAgY29uc3QgaHRwX29wX2NvZGUgb3Bjb2RlID0gaHRwX29wX3JlbWFwKG9wKTsi' >> patch.b64
+          echo 'CmFzc2VydCBzLmNvdW50KGFuY2hvcikgPT0gMQpkYmcgPSBhbmNob3IgKyByIiIiCiAgICBpZiAoZ2V0ZW52KCJIRVhEQkdfTU0iKSAmJiAo' >> patch.b64
+          echo 'b3AtPm9wID09IEdHTUxfT1BfTVVMX01BVCB8fCBvcC0+b3AgPT0gR0dNTF9PUF9NVUxfTUFUX0lEKSkgewogICAgICAgIHN0YXRpYyBpbnQg' >> patch.b64
+          echo 'ZGJnX24gPSAwOwogICAgICAgIGF1dG8gX25lID0gW10oY29uc3QgZ2dtbF90ZW5zb3IgKiB0LCBpbnQgaSkgLT4gbG9uZyBsb25nIHsgcmV0' >> patch.b64
+          echo 'dXJuIHQgPyAobG9uZyBsb25nKSB0LT5uZVtpXSA6IC0xTEw7IH07CiAgICAgICAgYXV0byBfbmIgPSBbXShjb25zdCBnZ21sX3RlbnNvciAq' >> patch.b64
+          echo 'IHQsIGludCBpKSAtPiBzaXplX3QgeyByZXR1cm4gdCA/IHQtPm5iW2ldIDogKHNpemVfdCkgMDsgfTsKICAgICAgICBhdXRvIF90eSA9IFtd' >> patch.b64
+          echo 'KGNvbnN0IGdnbWxfdGVuc29yICogdCkgLT4gY29uc3QgY2hhciAqIHsgcmV0dXJuIHQgPyBnZ21sX3R5cGVfbmFtZSh0LT50eXBlKSA6ICJu' >> patch.b64
+          echo 'dWxsIjsgfTsKICAgICAgICBmcHJpbnRmKHN0ZGVyciwgIkhFWERCRyAlZCAlcyBuYW1lPSclcycgZHN0ICVzIFslbGxkLCVsbGQsJWxsZCwl' >> patch.b64
+          echo 'bGxkXSBzMCAlcyBbJWxsZCwlbGxkLCVsbGQsJWxsZF0gbmIgJXp1LCV6dSwlenUsJXp1IHMxICVzIFslbGxkLCVsbGQsJWxsZCwlbGxkXSBu' >> patch.b64
+          echo 'YiAlenUsJXp1LCV6dSwlenUgczF2aWV3ICVzIHMyICVzIFslbGxkLCVsbGQsJWxsZCwlbGxkXVxuIiwKICAgICAgICAgICAgZGJnX24rKywg' >> patch.b64
+          echo 'Z2dtbF9vcF9kZXNjKG9wKSwgb3AtPm5hbWUsCiAgICAgICAgICAgIF90eShvcCksIF9uZShvcCwwKSwgX25lKG9wLDEpLCBfbmUob3AsMiks' >> patch.b64
+          echo 'IF9uZShvcCwzKSwKICAgICAgICAgICAgX3R5KG9wLT5zcmNbMF0pLCBfbmUob3AtPnNyY1swXSwwKSwgX25lKG9wLT5zcmNbMF0sMSksIF9u' >> patch.b64
+          echo 'ZShvcC0+c3JjWzBdLDIpLCBfbmUob3AtPnNyY1swXSwzKSwgX25iKG9wLT5zcmNbMF0sMCksIF9uYihvcC0+c3JjWzBdLDEpLCBfbmIob3At' >> patch.b64
+          echo 'PnNyY1swXSwyKSwgX25iKG9wLT5zcmNbMF0sMyksCiAgICAgICAgICAgIF90eShvcC0+c3JjWzFdKSwgX25lKG9wLT5zcmNbMV0sMCksIF9u' >> patch.b64
+          echo 'ZShvcC0+c3JjWzFdLDEpLCBfbmUob3AtPnNyY1sxXSwyKSwgX25lKG9wLT5zcmNbMV0sMyksIF9uYihvcC0+c3JjWzFdLDApLCBfbmIob3At' >> patch.b64
+          echo 'PnNyY1sxXSwxKSwgX25iKG9wLT5zcmNbMV0sMiksIF9uYihvcC0+c3JjWzFdLDMpLAogICAgICAgICAgICAob3AtPnNyY1sxXSAmJiBvcC0+' >> patch.b64
+          echo 'c3JjWzFdLT52aWV3X3NyYykgPyAieWVzIiA6ICJubyIsCiAgICAgICAgICAgIF90eShvcC0+c3JjWzJdKSwgX25lKG9wLT5zcmNbMl0sMCks' >> patch.b64
+          echo 'IF9uZShvcC0+c3JjWzJdLDEpLCBfbmUob3AtPnNyY1syXSwyKSwgX25lKG9wLT5zcmNbMl0sMykpOwogICAgICAgIGZmbHVzaChzdGRlcnIp' >> patch.b64
+          echo 'OwogICAgfQogICAgaWYgKChvcC0+b3AgPT0gR0dNTF9PUF9NVUxfTUFUIHx8IG9wLT5vcCA9PSBHR01MX09QX01VTF9NQVRfSUQpICYmIG9w' >> patch.b64
+          echo 'LT5uZVsxXSA8IDE2KSB7CiAgICAgICAgaWYgKGdldGVudigiSEVYREJHX01NIikpIHsgZnByaW50ZihzdGRlcnIsICJIRVhEQkcgR1VBUkQg' >> patch.b64
+          echo 'c21hbGwtTSBtdWxfbWF0IG5lMT0lbGxkIG5hbWU9JXNcbiIsIChsb25nIGxvbmcpIG9wLT5uZVsxXSwgb3AtPm5hbWUpOyBmZmx1c2goc3Rk' >> patch.b64
+          echo 'ZXJyKTsgfQogICAgICAgIHJldHVybiBmYWxzZTsKICAgIH0iIiIKcyA9IHMucmVwbGFjZShhbmNob3IsIGRiZykKCmEyID0gIiAgICBjb25z' >> patch.b64
+          echo 'dCBnZ21sX3RlbnNvciAqIGRzdCAgPSB0bXAuZHN0KCk7XG5cbiAgICBpZiAodG1wLm9wY29kZSA9PSBIVFBfT1BfTVVMX01BVCB8fCB0bXAu' >> patch.b64
+          echo 'b3Bjb2RlID09IEhUUF9PUF9NVUxfTUFUX0lEKSB7Igphc3NlcnQgcy5jb3VudChhMikgPT0gMQpkYmcyID0gciIiIiAgICBjb25zdCBnZ21s' >> patch.b64
+          echo 'X3RlbnNvciAqIGRzdCAgPSB0bXAuZHN0KCk7CiAgICBpZiAoZ2V0ZW52KCJIRVhEQkdfTU0iKSkgewogICAgICAgIHN0YXRpYyBpbnQgZGJn' >> patch.b64
+          echo 'Ml9uID0gMDsKICAgICAgICBhdXRvIF9uZTIgPSBbXShjb25zdCBnZ21sX3RlbnNvciAqIHQsIGludCBpKSAtPiBsb25nIGxvbmcgeyByZXR1' >> patch.b64
+          echo 'cm4gdCA/IChsb25nIGxvbmcpIHQtPm5lW2ldIDogLTFMTDsgfTsKICAgICAgICBhdXRvIF90eTIgPSBbXShjb25zdCBnZ21sX3RlbnNvciAq' >> patch.b64
+          echo 'IHQpIC0+IGNvbnN0IGNoYXIgKiB7IHJldHVybiB0ID8gZ2dtbF90eXBlX25hbWUodC0+dHlwZSkgOiAibnVsbCI7IH07CiAgICAgICAgZnBy' >> patch.b64
+          echo 'aW50ZihzdGRlcnIsICJIRVhEQkdfTk9ERSAlZCBvcGNvZGU9JWQgbm9kZT0lcyBkc3QgJXMgWyVsbGQsJWxsZCwlbGxkLCVsbGRdIHMwICVz' >> patch.b64
+          echo 'IFslbGxkLCVsbGQsJWxsZCwlbGxkXSBzMSAlcyBbJWxsZCwlbGxkLCVsbGQsJWxsZF1cbiIsCiAgICAgICAgICAgIGRiZzJfbisrLCAoaW50' >> patch.b64
+          echo 'KSB0bXAub3Bjb2RlLCB0bXAubm9kZSA/IHRtcC5ub2RlLT5uYW1lIDogIj8iLAogICAgICAgICAgICBfdHkyKGRzdCksIF9uZTIoZHN0LDAp' >> patch.b64
+          echo 'LCBfbmUyKGRzdCwxKSwgX25lMihkc3QsMiksIF9uZTIoZHN0LDMpLAogICAgICAgICAgICBfdHkyKHNyYzApLCBfbmUyKHNyYzAsMCksIF9u' >> patch.b64
+          echo 'ZTIoc3JjMCwxKSwgX25lMihzcmMwLDIpLCBfbmUyKHNyYzAsMyksCiAgICAgICAgICAgIF90eTIoc3JjMSksIF9uZTIoc3JjMSwwKSwgX25l' >> patch.b64
+          echo 'MihzcmMxLDEpLCBfbmUyKHNyYzEsMiksIF9uZTIoc3JjMSwzKSk7CiAgICAgICAgZmZsdXNoKHN0ZGVycik7CiAgICB9CgogICAgaWYgKHRt' >> patch.b64
+          echo 'cC5vcGNvZGUgPT0gSFRQX09QX01VTF9NQVQgfHwgdG1wLm9wY29kZSA9PSBIVFBfT1BfTVVMX01BVF9JRCkgeyIiIgpzID0gcy5yZXBsYWNl' >> patch.b64
+          echo 'KGEyLCBkYmcyKQoKYTMgPSAiICAgIGdnbWxfdGVuc29yIHNjcmF0Y2hbSFRQX09QX01BWF9JTlBVVFMgKyBIVFBfT1BfTUFYX09VVFBVVFNd' >> patch.b64
+          echo 'OyIKYXNzZXJ0IHMuY291bnQoYTMpID09IDEKZGJnMyA9ICcgICAgaWYgKGdldGVudigiSEVYREJHX01NIikpIHsgZnByaW50ZihzdGRlcnIs' >> patch.b64
+          echo 'ICJIRVhEQkdfU09MVkUgbm9kZT0lcyBvcGNvZGU9JWRcXG4iLCBub2RlLm5vZGUgPyBub2RlLm5vZGUtPm5hbWUgOiAiPyIsIChpbnQpIG5v' >> patch.b64
+          echo 'ZGUub3Bjb2RlKTsgZmZsdXNoKHN0ZGVycik7IH1cbicgKyBhMwoKYTQgPSAiICAgIGlmIChodHBfb3BfaXNfdW5hcnkob3Bjb2RlKSB8fCBo' >> patch.b64
+          echo 'dHBfb3BfaXNfZ2x1KG9wY29kZSkgfHwgb3Bjb2RlID09IEhUUF9PUF9VUFNDQUxFKSB7XG4gICAgICAgIGh0cF9vcG5vZGUgdG1wKG9wY29k' >> patch.b64
+          echo 'ZSwgb3ApOyIKYXNzZXJ0IHMuY291bnQoYTQpID09IDEKZGJnNCA9IHInJycgICAgaWYgKG9wY29kZSA9PSBIVFBfT1BfVU5BUllfTkVHICYm' >> patch.b64
+          echo 'IG9wLT5zcmNbMF0gJiYgb3AtPnNyY1swXS0+dmlld19zcmMpIHsKICAgICAgICBpZiAoZ2V0ZW52KCJIRVhEQkdfTU0iKSkgeyBmcHJpbnRm' >> patch.b64
+          echo 'KHN0ZGVyciwgIkhFWERCRyBHVUFSRCB1bmFyeS1uZWctdmlldyBuZT0lbGxkLCVsbGQsJWxsZCwlbGxkIG5hbWU9JXNcbiIsIChsb25nIGxv' >> patch.b64
+          echo 'bmcpIG9wLT5uZVswXSwgKGxvbmcgbG9uZykgb3AtPm5lWzFdLCAobG9uZyBsb25nKSBvcC0+bmVbMl0sIChsb25nIGxvbmcpIG9wLT5uZVsz' >> patch.b64
+          echo 'XSwgb3AtPm5hbWUpOyBmZmx1c2goc3RkZXJyKTsgfQogICAgICAgIHJldHVybiBmYWxzZTsKICAgIH0KICAgIGlmIChnZXRlbnYoIkhFWERC' >> patch.b64
+          echo 'R19NTSIpICYmIChodHBfb3BfaXNfdW5hcnkob3Bjb2RlKSB8fCBodHBfb3BfaXNfZ2x1KG9wY29kZSkgfHwgb3Bjb2RlID09IEhUUF9PUF9V' >> patch.b64
+          echo 'UFNDQUxFKSkgewogICAgICAgIHN0YXRpYyBpbnQgZGJnNF9uID0gMDsKICAgICAgICBhdXRvIF9uZTQgPSBbXShjb25zdCBnZ21sX3RlbnNv' >> patch.b64
+          echo 'ciAqIHQsIGludCBpKSAtPiBsb25nIGxvbmcgeyByZXR1cm4gdCA/IChsb25nIGxvbmcpIHQtPm5lW2ldIDogLTFMTDsgfTsKICAgICAgICBh' >> patch.b64
+          echo 'dXRvIF90eTQgPSBbXShjb25zdCBnZ21sX3RlbnNvciAqIHQpIC0+IGNvbnN0IGNoYXIgKiB7IHJldHVybiB0ID8gZ2dtbF90eXBlX25hbWUo' >> patch.b64
+          echo 'dC0+dHlwZSkgOiAibnVsbCI7IH07CiAgICAgICAgZnByaW50ZihzdGRlcnIsICJIRVhEQkdfVU5BUlkgJWQgb3Bjb2RlPSVkIG5hbWU9JyVz' >> patch.b64
+          echo 'JyBkc3QgJXMgWyVsbGQsJWxsZCwlbGxkLCVsbGRdIHMwICVzIFslbGxkLCVsbGQsJWxsZCwlbGxkXSB2aWV3PSVkXG4iLAogICAgICAgICAg' >> patch.b64
+          echo 'ICBkYmc0X24rKywgKGludCkgb3Bjb2RlLCBvcC0+bmFtZSwKICAgICAgICAgICAgX3R5NChvcCksIF9uZTQob3AsMCksIF9uZTQob3AsMSks' >> patch.b64
+          echo 'IF9uZTQob3AsMiksIF9uZTQob3AsMyksCiAgICAgICAgICAgIF90eTQob3AtPnNyY1swXSksIF9uZTQob3AtPnNyY1swXSwwKSwgX25lNChv' >> patch.b64
+          echo 'cC0+c3JjWzBdLDEpLCBfbmU0KG9wLT5zcmNbMF0sMiksIF9uZTQob3AtPnNyY1swXSwzKSwKICAgICAgICAgICAgb3AtPnNyY1swXSAmJiBv' >> patch.b64
+          echo 'cC0+c3JjWzBdLT52aWV3X3NyYyA/IDEgOiAwKTsKICAgICAgICBmZmx1c2goc3RkZXJyKTsKICAgIH0KJycnICsgYTQKcyA9IHMucmVwbGFj' >> patch.b64
+          echo 'ZShhNCwgZGJnNCkKcyA9IHMucmVwbGFjZShhMywgZGJnMykKCnAud3JpdGVfdGV4dChzKQpwcmludCgicGF0Y2hlZCBPSyIpCg==' >> patch.b64
+          base64 -d patch.b64 > patch.py
+          python3 patch.py
 
       - name: Show toolchain env
         run: |
