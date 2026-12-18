@@ -6,3 +6,7 @@
 // the same interface layout so the versioned vtable offsets match exactly.
 #undef QNN_API_VERSION_MINOR
 #define QNN_API_VERSION_MINOR 29
+#include "QNN/System/QnnSystemCommon.h"
+// libQnnSystem bundled with the runtime reports system API 1.5.
+#undef QNN_SYSTEM_API_VERSION_MINOR
+#define QNN_SYSTEM_API_VERSION_MINOR 5
