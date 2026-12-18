@@ -14,6 +14,7 @@ set(QU ${SD_ROOT}/include/qnnUtils_8550)
 
 include_directories(
         ${OVL}/include
+        ${OVL}/include/QNN
         ${SD_ROOT}/include
         ${SD_ROOT}/include/utils
         ${QU}
