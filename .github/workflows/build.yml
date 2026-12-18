@@ -27,6 +27,12 @@ jobs:
           submodules: false
           fetch-depth: 1
 
+      - name: Patch GGML_MAX_NAME to 64 (match llama b12905 prebuilt modules ABI)
+        run: |
+          set -eu
+          sed -i 's/add_definitions(-DGGML_MAX_NAME=160)/add_definitions(-DGGML_MAX_NAME=64)/' sd.cpp/CMakeLists.txt
+          grep -n GGML_MAX_NAME sd.cpp/CMakeLists.txt
+
       - name: Install Android NDK
         uses: android-actions/setup-android@v3
         with:
@@ -70,6 +76,7 @@ jobs:
           find build -name sd-cli -type f -exec cp {} dist/ \;
           find build -name '*.so' -type f -exec cp {} dist/ \;
           find build -name '*.so.*' -type f -exec cp -P {} dist/ \; || true
+          find dist -type f -exec strip {} \; 2>/dev/null || true
           ls -la dist
           file dist/sd-cli || true
           tar -czf sd-hexagon-android-arm64.tar.gz -C dist .
