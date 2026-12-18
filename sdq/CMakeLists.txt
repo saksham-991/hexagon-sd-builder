@@ -38,7 +38,6 @@ set(SDQ_SOURCES
         ${SD_ROOT}/src/models/DecoderModel.cpp
         ${SD_ROOT}/src/scheduler/scheduler_dpmpp_2m.cpp
         ${SD_ROOT}/src/utils/utils_file.cpp
-        ${SD_ROOT}/src/utils/utils_tokenizer.cpp
         ${SD_ROOT}/src/utils/utils_vec.cpp
         ${QU}/PAL/src/common/StringOp.cpp
         ${QU}/PAL/src/linux/Directory.cpp
