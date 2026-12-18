@@ -8,6 +8,7 @@
 #include "diffusion_solver.h"
 #include "models/DecoderModel.h"
 #include "prompt_solver.h"
+#define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 
 // Referenced by Timer (utils_base.h) but never defined in the compiled subset.
