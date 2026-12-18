@@ -75,7 +75,7 @@ jobs:
               fflush(stderr);
           }
 
-      if (tmp.opcode == HTP_OP_MUL_MAT || tmp.opcode == HTP_OP_MUL_MAT_ID) {"""
+              if (tmp.opcode == HTP_OP_MUL_MAT || tmp.opcode == HTP_OP_MUL_MAT_ID) {"""
           s = s.replace(a2, dbg2)
           a3 = "    ggml_tensor scratch[HTP_OP_MAX_INPUTS + HTP_OP_MAX_OUTPUTS];"
           assert s.count(a3) == 1, s.count(a3)
