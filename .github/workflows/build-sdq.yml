@@ -49,7 +49,7 @@ jobs:
         run: |
           mkdir -p dist
           cp build/sdq dist/
-          $ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip dist/sdq || true
+          echo keep-symbols
           tar -czf sdq-android-arm64.tar.gz -C dist .
 
       - name: Upload artifact
