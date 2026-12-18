@@ -54,6 +54,10 @@ jobs:
                   (op->src[1] && op->src[1]->view_src) ? "yes" : "no",
                   _ty(op->src[2]), _ne(op->src[2],0), _ne(op->src[2],1), _ne(op->src[2],2), _ne(op->src[2],3));
               fflush(stderr);
+          }
+          if ((op->op == GGML_OP_MUL_MAT || op->op == GGML_OP_MUL_MAT_ID) && op->ne[1] < 16) {
+              if (getenv("HEXDBG_MM")) { fprintf(stderr, "HEXDBG GUARD small-M mul_mat ne1=%lld name=%s\\n", (long long) op->ne[1], op->name); fflush(stderr); }
+              return false;
           }"""
           p.write_text(s.replace(anchor, dbg))
           print("patched OK")
