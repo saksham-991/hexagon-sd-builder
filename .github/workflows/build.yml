@@ -80,6 +80,21 @@ jobs:
           a3 = "    ggml_tensor scratch[HTP_OP_MAX_INPUTS + HTP_OP_MAX_OUTPUTS];"
           assert s.count(a3) == 1, s.count(a3)
           dbg3 = '    if (getenv("HEXDBG_MM")) { fprintf(stderr, "HEXDBG_SOLVE node=%s opcode=%d\\n", node.node ? node.node->name : "?", (int) node.opcode); fflush(stderr); }\n' + a3
+          a4 = "    if (htp_op_is_unary(opcode) || htp_op_is_glu(opcode) || opcode == HTP_OP_UPSCALE) {\n        htp_opnode tmp(opcode, op);"
+          assert s.count(a4) == 1, s.count(a4)
+          dbg4 = """    if (getenv("HEXDBG_MM") && (htp_op_is_unary(opcode) || htp_op_is_glu(opcode) || opcode == HTP_OP_UPSCALE)) {
+              static int dbg4_n = 0;
+              auto _ne4 = [](const ggml_tensor * t, int i) -> long long { return t ? (long long) t->ne[i] : -1LL; };
+              auto _ty4 = [](const ggml_tensor * t) -> const char * { return t ? ggml_type_name(t->type) : "null"; };
+              fprintf(stderr, "HEXDBG_UNARY %d opcode=%d name='%s' dst %s [%lld,%lld,%lld,%lld] s0 %s [%lld,%lld,%lld,%lld] view=%d\\n",
+                  dbg4_n++, (int) opcode, op->name,
+                  _ty4(op), _ne4(op,0), _ne4(op,1), _ne4(op,2), _ne4(op,3),
+                  _ty4(op->src[0]), _ne4(op->src[0],0), _ne4(op->src[0],1), _ne4(op->src[0],2), _ne4(op->src[0],3),
+                  op->src[0] && op->src[0]->view_src ? 1 : 0);
+              fflush(stderr);
+          }
+          """ + a4
+          s = s.replace(a4, dbg4)
           s = s.replace(a3, dbg3)
           p.write_text(s)
           print("patched OK")
