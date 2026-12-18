@@ -22,6 +22,8 @@
 #define CV_32FC3 CV_MAKETYPE(CV_32F, 3)
 #define CV_32FC4 CV_MAKETYPE(CV_32F, 4)
 
+using uchar = unsigned char;
+
 namespace cv {
 
 struct Size {
@@ -51,8 +53,8 @@ public:
 
     // wraps external memory, no copy
     Mat(int rows, int cols, int type, void *ext) {
-        rows_ = rows;
-        cols_ = cols;
+        rows = rows;
+        cols = cols;
         type_ = type;
         size_t bytes = (size_t) rows * cols * elem_size();
         data = static_cast<uchar *>(ext);
@@ -63,8 +65,8 @@ public:
     Mat(Size sz, int type, void *ext) : Mat(sz.height, sz.width, type, ext) {}
 
     void create(int rows, int cols, int type) {
-        rows_ = rows;
-        cols_ = cols;
+        rows = rows;
+        cols = cols;
         type_ = type;
         nbytes_ = (size_t) rows * cols * elem_size();
         auto buf = std::make_shared<std::vector<uchar>>(nbytes_, 0);
@@ -72,19 +74,17 @@ public:
         owner_ = std::shared_ptr<uchar>(buf, buf->data());
     }
 
-    int rows() const { return rows_; }
-    int cols() const { return cols_; }
     int channels() const { return CV_MAT_CN(type_); }
     int type() const { return type_; }
     int depth() const { return CV_MAT_DEPTH(type_); }
     bool empty() const { return data == nullptr || nbytes_ == 0; }
-    size_t total() const { return (size_t) rows_ * cols_; }
+    size_t total() const { return (size_t) rows * cols; }
     size_t elemSize() const { return elem_size(); }
 
     Mat clone() const {
         Mat m;
-        m.rows_ = rows_;
-        m.cols_ = cols_;
+        m.rows = rows;
+        m.cols = cols;
         m.type_ = type_;
         m.nbytes_ = nbytes_;
         auto buf = std::make_shared<std::vector<uchar>>(nbytes_);
@@ -97,11 +97,11 @@ public:
     void convertTo(Mat &dst, int rtype, double alpha = 1.0, double beta = 0.0) const {
         int ddepth = CV_MAT_DEPTH(rtype);
         int cn = CV_MAT_CN(rtype);
-        if (dst.empty() || dst.type() != rtype || dst.rows_ != rows_ || dst.cols_ != cols_) {
-            dst.create(rows_, cols_, rtype);
+        if (dst.empty() || dst.type() != rtype || dst.rows != rows || dst.cols != cols) {
+            dst.create(rows, cols, rtype);
         }
         int scn = channels();
-        size_t total_elems = (size_t) rows_ * cols_ * cn;
+        size_t total_elems = (size_t) rows * cols * cn;
         for (size_t i = 0; i < total_elems; ++i) {
             int sc = (int) (i % cn);
             if (sc >= scn) sc = scn - 1;
@@ -122,27 +122,27 @@ public:
 
     template <typename T>
     T &at(int i0, int i1) {
-        return ((T *) data)[((size_t) i0 * cols_ + i1) * channels()];
+        return ((T *) data)[((size_t) i0 * cols + i1) * channels()];
     }
 
     template <typename T>
     const T &at(int i0, int i1) const {
-        return ((const T *) data)[((size_t) i0 * cols_ + i1) * channels()];
+        return ((const T *) data)[((size_t) i0 * cols + i1) * channels()];
     }
 
     void release() {
         data = nullptr;
         owner_.reset();
-        rows_ = cols_ = 0;
+        rows = cols = 0;
         nbytes_ = 0;
     }
 
     uchar *data = nullptr;
+    int rows = 0;
+    int cols = 0;
 
 private:
     size_t elem_size() const { return depth() == CV_8U ? 1 : (depth() == CV_32F ? 4 : 4); }
-    int rows_ = 0;
-    int cols_ = 0;
     int type_ = 0;
     size_t nbytes_ = 0;
     std::shared_ptr<uchar> owner_;
@@ -150,7 +150,7 @@ private:
 
 inline Scalar mean(const Mat &m) {
     double sum = 0;
-    size_t n = (size_t) m.rows() * m.cols() * m.channels();
+    size_t n = (size_t) m.rows * m.cols * m.channels();
     if (m.depth() == CV_32F) {
         const float *p = (const float *) m.data;
         for (size_t i = 0; i < n; ++i) sum += p[i];
@@ -196,7 +196,7 @@ public:
     }
 
     void fill(Mat &m, int dist, double a = 0, double b = 1) {
-        size_t n = (size_t) m.rows() * m.cols() * m.channels();
+        size_t n = (size_t) m.rows * m.cols * m.channels();
         float *p = (float *) m.data;
         for (size_t i = 0; i < n; ++i) {
             double v = (dist == NORMAL) ? gaussian() * b + a : uniform(a, b);

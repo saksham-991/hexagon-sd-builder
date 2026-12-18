@@ -38,6 +38,7 @@ set(SDQ_SOURCES
         ${SD_ROOT}/src/models/DecoderModel.cpp
         ${SD_ROOT}/src/scheduler/scheduler_dpmpp_2m.cpp
         ${SD_ROOT}/src/utils/utils_file.cpp
+        ${SD_ROOT}/src/utils/utils_tokenizer.cpp
         ${SD_ROOT}/src/utils/utils_vec.cpp
         ${QU}/PAL/src/common/StringOp.cpp
         ${QU}/PAL/src/linux/Directory.cpp
@@ -54,6 +55,7 @@ set(SDQ_SOURCES
 )
 
 add_executable(sdq ${SDQ_SOURCES})
+target_compile_options(sdq PRIVATE -include sstream -include cassert)
 target_link_libraries(sdq log)
 
 install(TARGETS sdq RUNTIME DESTINATION bin)
