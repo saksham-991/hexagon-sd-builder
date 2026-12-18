@@ -54,7 +54,7 @@ set(SDQ_SOURCES
 )
 
 add_executable(sdq ${SDQ_SOURCES})
-target_compile_options(sdq PRIVATE -include sstream -include cassert)
+target_compile_options(sdq PRIVATE -include prelude.h)
 target_link_libraries(sdq log)
 
 install(TARGETS sdq RUNTIME DESTINATION bin)
