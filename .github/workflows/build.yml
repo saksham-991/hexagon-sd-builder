@@ -1,0 +1,82 @@
+name: build-sd-hexagon-android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout stable-diffusion.cpp (pinned)
+        uses: actions/checkout@v4
+        with:
+          repository: leejet/stable-diffusion.cpp
+          ref: 9496c7b72441f32fc82c5628110cc4a408000b3e
+          path: sd.cpp
+          submodules: false
+          fetch-depth: 1
+
+      - name: Checkout llama.cpp b12905 (upstream ggml source)
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: b12905
+          path: llama.cpp
+          submodules: false
+          fetch-depth: 1
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;27.2.12479018"
+
+      - name: Install ninja
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+
+      - name: Configure (arm64-v8a, upstream ggml b12905, dynamic backends)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: |
+          set -eux
+          test -d "$ANDROID_NDK_HOME/build/cmake"
+          cmake -S sd.cpp -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSD_USE_UPSTREAM_GGML=ON \
+            -DSD_GGML_SOURCE_DIR="$GITHUB_WORKSPACE/llama.cpp/ggml" \
+            -DGGML_BACKEND_DL=ON \
+            -DSD_BUILD_SHARED_LIBS=ON \
+            -DSD_BUILD_SHARED_GGML_LIB=ON \
+            -DBUILD_SHARED_LIBS=ON \
+            -DSD_WEBP=OFF -DSD_WEBM=OFF \
+            -DSD_OPENSSL=OFF \
+            -DSD_BUILD_PCH=OFF \
+            -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=OFF \
+            -DSD_BUILD_EXAMPLES=ON
+
+      - name: Build sd-cli
+        run: cmake --build build --target sd-cli -j 4
+
+      - name: Collect artifact
+        run: |
+          set -eu
+          mkdir -p dist
+          find build -name sd-cli -type f -exec cp {} dist/ \;
+          find build -name '*.so' -type f -exec cp {} dist/ \;
+          find build -name '*.so.*' -type f -exec cp -P {} dist/ \; || true
+          ls -la dist
+          file dist/sd-cli || true
+          tar -czf sd-hexagon-android-arm64.tar.gz -C dist .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sd-hexagon-android-arm64
+          path: sd-hexagon-android-arm64.tar.gz
+          retention-days: 30
