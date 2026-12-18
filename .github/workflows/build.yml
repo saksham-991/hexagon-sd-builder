@@ -32,6 +32,33 @@ jobs:
           submodules: false
           fetch-depth: 1
 
+      - name: Instrument MUL_MAT kparams solve (HEXDBG_MM debug)
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          p = pathlib.Path("llama.cpp/ggml/src/ggml-hexagon/htp-kparams.cpp")
+          s = p.read_text()
+          anchor = "    const htp_op_code opcode = htp_op_remap(op);"
+          assert s.count(anchor) == 1, s.count(anchor)
+          dbg = anchor + """
+          if (getenv("HEXDBG_MM") && (op->op == GGML_OP_MUL_MAT || op->op == GGML_OP_MUL_MAT_ID)) {
+              static int dbg_n = 0;
+              auto _ne = [](const ggml_tensor * t, int i) -> long long { return t ? (long long) t->ne[i] : -1LL; };
+              auto _nb = [](const ggml_tensor * t, int i) -> size_t { return t ? t->nb[i] : (size_t) 0; };
+              auto _ty = [](const ggml_tensor * t) -> const char * { return t ? ggml_type_name(t->type) : "null"; };
+              fprintf(stderr, "HEXDBG %d %s name='%s' dst %s [%lld,%lld,%lld,%lld] s0 %s [%lld,%lld,%lld,%lld] nb %zu,%zu,%zu,%zu s1 %s [%lld,%lld,%lld,%lld] nb %zu,%zu,%zu,%zu s1view %s s2 %s [%lld,%lld,%lld,%lld]\\n",
+                  dbg_n++, ggml_op_desc(op), op->name,
+                  _ty(op), _ne(op,0), _ne(op,1), _ne(op,2), _ne(op,3),
+                  _ty(op->src[0]), _ne(op->src[0],0), _ne(op->src[0],1), _ne(op->src[0],2), _ne(op->src[0],3), _nb(op->src[0],0), _nb(op->src[0],1), _nb(op->src[0],2), _nb(op->src[0],3),
+                  _ty(op->src[1]), _ne(op->src[1],0), _ne(op->src[1],1), _ne(op->src[1],2), _ne(op->src[1],3), _nb(op->src[1],0), _nb(op->src[1],1), _nb(op->src[1],2), _nb(op->src[1],3),
+                  (op->src[1] && op->src[1]->view_src) ? "yes" : "no",
+                  _ty(op->src[2]), _ne(op->src[2],0), _ne(op->src[2],1), _ne(op->src[2],2), _ne(op->src[2],3));
+              fflush(stderr);
+          }"""
+          p.write_text(s.replace(anchor, dbg))
+          print("patched OK")
+          PYEOF
+
       - name: Show toolchain env
         run: |
           set -eu
