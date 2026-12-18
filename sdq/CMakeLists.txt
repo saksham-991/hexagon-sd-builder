@@ -29,13 +29,12 @@ add_definitions(-DUSE_DL_QCOM -DQCOM_VERSION="8550")
 
 set(SDQ_SOURCES
         ${OVL}/main.cpp
-        ${SD_ROOT}/src/QnnSampleApp.cpp
+        ${OVL}/src/QnnSampleApp_patched.cpp
+        ${OVL}/src/sd_meta_bypass.cpp
         ${SD_ROOT}/src/qcom/QCOMModel.cpp
         ${SD_ROOT}/src/qcom/time_all.cpp
         ${SD_ROOT}/src/diffusion_solver.cpp
-        ${SD_ROOT}/src/prompt_solver.cpp
         ${SD_ROOT}/src/models/UNet.cpp
-        ${SD_ROOT}/src/models/TextEncoderModel.cpp
         ${SD_ROOT}/src/models/DecoderModel.cpp
         ${SD_ROOT}/src/scheduler/scheduler_dpmpp_2m.cpp
         ${SD_ROOT}/src/utils/utils_file.cpp
