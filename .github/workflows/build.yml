@@ -91,7 +91,21 @@ jobs:
           echo 'IF9uZTQob3AsMiksIF9uZTQob3AsMyksCiAgICAgICAgICAgIF90eTQob3AtPnNyY1swXSksIF9uZTQob3AtPnNyY1swXSwwKSwgX25lNChv' >> patch.b64
           echo 'cC0+c3JjWzBdLDEpLCBfbmU0KG9wLT5zcmNbMF0sMiksIF9uZTQob3AtPnNyY1swXSwzKSwKICAgICAgICAgICAgb3AtPnNyY1swXSAmJiBv' >> patch.b64
           echo 'cC0+c3JjWzBdLT52aWV3X3NyYyA/IDEgOiAwKTsKICAgICAgICBmZmx1c2goc3RkZXJyKTsKICAgIH0KJycnICsgYTQKcyA9IHMucmVwbGFj' >> patch.b64
-          echo 'ZShhNCwgZGJnNCkKcyA9IHMucmVwbGFjZShhMywgZGJnMykKCnAud3JpdGVfdGV4dChzKQpwcmludCgicGF0Y2hlZCBPSyIpCg==' >> patch.b64
+          echo 'ZShhNCwgZGJnNCkKcyA9IHMucmVwbGFjZShhMywgZGJnMykKCgphNiA9ICIgICAgaWYgKHRtcC5vcGNvZGUgPT0gSFRQX09QX01VTF9NQVQg' >> patch.b64
+          echo 'fHwgdG1wLm9wY29kZSA9PSBIVFBfT1BfTVVMX01BVF9JRCkge1xuICAgICAgICBpZiAoIWh0cF9tYXRtdWxfY2hlY2tfdHlwZXMoc3JjMCwg' >> patch.b64
+          echo 'c3JjMSwgZHN0KSkge1xuICAgICAgICAgICAgcmV0dXJuIGZhbHNlO1xuICAgICAgICB9Igphc3NlcnQgcy5jb3VudChhNikgPT0gMSwgcy5j' >> patch.b64
+          echo 'b3VudChhNikKZ3VhcmQ2ID0gciIiIiAgICBpZiAoZ2V0ZW52KCJIRVhEQkdfTU0iKSAmJiAodG1wLm9wY29kZSA9PSBIVFBfT1BfTVVMX01B' >> patch.b64
+          echo 'VCB8fCB0bXAub3Bjb2RlID09IEhUUF9PUF9NVUxfTUFUX0lEKSkgewogICAgICAgIHN0YXRpYyBpbnQgZGJnNl9uID0gMDsKICAgICAgICBh' >> patch.b64
+          echo 'dXRvIF9uZTYgPSBbXShjb25zdCBnZ21sX3RlbnNvciAqIHQsIGludCBpKSAtPiBsb25nIGxvbmcgeyByZXR1cm4gdCA/IChsb25nIGxvbmcp' >> patch.b64
+          echo 'IHQtPm5lW2ldIDogLTFMTDsgfTsKICAgICAgICBhdXRvIF90eTYgPSBbXShjb25zdCBnZ21sX3RlbnNvciAqIHQpIC0+IGNvbnN0IGNoYXIg' >> patch.b64
+          echo 'KiB7IHJldHVybiB0ID8gZ2dtbF90eXBlX25hbWUodC0+dHlwZSkgOiAibnVsbCI7IH07CiAgICAgICAgZnByaW50ZihzdGRlcnIsICJIRVhE' >> patch.b64
+          echo 'QkdfTU1OT0RFICVkIG9wY29kZT0lZCBub2RlPSVzIGRzdCAlcyBbJWxsZCwlbGxkLCVsbGQsJWxsZF0gczAgJXMgWyVsbGQsJWxsZCwlbGxk' >> patch.b64
+          echo 'LCVsbGRdIHMxICVzIFslbGxkLCVsbGQsJWxsZCwlbGxkXVxuIiwKICAgICAgICAgICAgZGJnNl9uKyssIChpbnQpIHRtcC5vcGNvZGUsIHRt' >> patch.b64
+          echo 'cC5ub2RlID8gdG1wLm5vZGUtPm5hbWUgOiAiPyIsCiAgICAgICAgICAgIF90eTYoZHN0KSwgX25lNihkc3QsMCksIF9uZTYoZHN0LDEpLCBf' >> patch.b64
+          echo 'bmU2KGRzdCwyKSwgX25lNihkc3QsMyksCiAgICAgICAgICAgIF90eTYoc3JjMCksIF9uZTYoc3JjMCwwKSwgX25lNihzcmMwLDEpLCBfbmU2' >> patch.b64
+          echo 'KHNyYzAsMiksIF9uZTYoc3JjMCwzKSwKICAgICAgICAgICAgX3R5NihzcmMxKSwgX25lNihzcmMxLDApLCBfbmU2KHNyYzEsMSksIF9uZTYo' >> patch.b64
+          echo 'c3JjMSwyKSwgX25lNihzcmMxLDMpKTsKICAgICAgICBmZmx1c2goc3RkZXJyKTsKICAgIH0KIiIiICsgYTYKcyA9IHMucmVwbGFjZShhNiwg' >> patch.b64
+          echo 'Z3VhcmQ2KQoKcC53cml0ZV90ZXh0KHMpCnByaW50KCJwYXRjaGVkIE9LIikK' >> patch.b64
           base64 -d patch.b64 > patch.py
           python3 patch.py
 
